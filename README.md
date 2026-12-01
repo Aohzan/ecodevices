@@ -1,12 +1,15 @@
 # Eco-Devices integration for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 ![GitHub release (with filter)](https://img.shields.io/github/v/release/aohzan/ecodevices) ![GitHub](https://img.shields.io/github/license/aohzan/ecodevices) [![Donate](https://img.shields.io/badge/$-support-ff69b4.svg?style=flat)](https://github.com/sponsors/Aohzan) [![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+<!-- ha-marketplace:exclude-end -->
 
 This a _custom component_ for [Home Assistant](https://www.home-assistant.io/).
 The `ecodevices` integration allows you to get information from [GCE Eco-Devices](http://gce-electronics.com/fr/carte-relais-ethernet-module-rail-din/409-teleinformation-ethernet-ecodevices.html) (/!\ not the RT2).
 
 You will get two sensors by input enabled with all attributes availables.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace
@@ -18,6 +21,7 @@ Settings > Marketplace > search for "GCE Eco-Devices" > Install.
 ### Manually
 
 Copy the `custom_components/ecodevices` folder into the config folder.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
