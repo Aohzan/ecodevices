@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.7.1](https://github.com/Aohzan/ecodevices/compare/5.7.0...5.7.1) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** bump xmltodict from 1.0.4 to 1.1.0 ([#86](https://github.com/Aohzan/ecodevices/issues/86)) ([5e28eed](https://github.com/Aohzan/ecodevices/commit/5e28eed6cd86e01b8a7267e70910efb73b77e2a1))
+
 ## [5.7.0](https://github.com/Aohzan/ecodevices/compare/5.6.0...5.7.0) (2026-11-07)
 
 ### Features
