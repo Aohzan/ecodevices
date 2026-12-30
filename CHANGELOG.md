@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.7.3](https://github.com/Aohzan/ecodevices/compare/5.7.2...5.7.3) (2026-12-30)
+
+### Bug Fixes
+
+* install from the release archive ([#90](https://github.com/Aohzan/ecodevices/issues/90)) ([28fa481](https://github.com/Aohzan/ecodevices/commit/28fa481f14567bde4b5a094f6972781fced3312e))
+
 ## [5.7.2](https://github.com/Aohzan/ecodevices/compare/5.7.1...5.7.2) (2026-12-22)
 
 ### Bug Fixes
