@@ -1962,15 +1962,15 @@ wheels = [
 
 [[package]]
 name = "pyecodevices"
-version = "1.7.2"
+version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "xmltodict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6e/3d/140aa1d3727dd4009a8710b6e5c64db94ad222dc0bdd1120501a012609d9/pyecodevices-1.7.2.tar.gz", hash = "sha256:bc5745b245248bdcfa39e33905f7711a0a1489fa354ce93cd2286019424b1a97", size = 4393, upload-time = "2026-10-27T20:39:11.829Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/6b/d559ad311dae0b34e1bdc016ef04485b2e50711caf1100b469eeb7e8eecf/pyecodevices-1.8.0.tar.gz", hash = "sha256:1d30d7a4043b9305b40e9129c1e63ad6fc26cbb4b4809b6caccb04fb3a09d649", size = 4722, upload-time = "2026-12-31T16:25:10.89Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/76/dc/dfc4bab231348afade7755ebb29fc533eb9de837e335c36b3f0f0713b617/pyecodevices-1.7.2-py3-none-any.whl", hash = "sha256:a046d4f181892ecbcb0d422f19d2c3d0c7ee17cc6b5372781313b64e8f6b7ab4", size = 4481, upload-time = "2026-10-27T20:39:10.683Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/2b/c3979bdc85a7cce5fe3d153654bf76c9009c499bef905d01365cebfe4609/pyecodevices-1.8.0-py3-none-any.whl", hash = "sha256:e555f60334bf6335083047a865729e58df205da606c36c63ae604ab21fd63cd3", size = 4803, upload-time = "2026-12-31T16:25:09.707Z" },
 ]
 
 [[package]]
