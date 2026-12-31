@@ -227,6 +227,42 @@ async def test_restart_after_ignored_total(
     assert await _poll(hass, freezer, mock_ecodevices, "1000") == "1.0"
 
 
+TELEINFO_POWER = "sensor.eco_devices_192_168_1_10_80_teleinfo_2"
+TELEINFO_TOTAL = "sensor.eco_devices_192_168_1_10_80_teleinfo_2_total"
+CORRUPTED_DATA = DEVICE_DATA | {"T2_PAPP": "0\ufffd80", "T2_HCHC": "50\ufffd0"}
+
+
+async def test_corrupted_values_ignored(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    mock_config_entry: MockConfigEntry,
+    mock_ecodevices: MagicMock,
+) -> None:
+    """Test the values which aren't numbers are ignored, from the setup on.
+
+    pyecodevices replaces the invalid bytes of a corrupted teleinfo frame.
+    """
+    mock_ecodevices.global_get.return_value = CORRUPTED_DATA
+    await _setup(hass, mock_config_entry)
+    assert hass.states.get(TELEINFO_POWER).state == STATE_UNKNOWN
+    assert hass.states.get(TELEINFO_TOTAL).state == STATE_UNKNOWN
+
+    for data, power, total in (
+        (DEVICE_DATA, "780", "12000.0"),
+        (CORRUPTED_DATA, STATE_UNKNOWN, STATE_UNKNOWN),
+        (DEVICE_DATA | {"T2_HCHC": None}, "780", STATE_UNKNOWN),
+        (DEVICE_DATA, "780", "12000.0"),
+    ):
+        mock_ecodevices.global_get.return_value = data
+        freezer.tick(10)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get(TELEINFO_POWER).state == power
+        assert hass.states.get(TELEINFO_TOTAL).state == total
+    assert "Traceback" not in caplog.text
+
+
 @pytest.mark.parametrize(
     ("ptec", "demain", "color", "tomorrow_color"),
     [

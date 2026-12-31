@@ -307,7 +307,7 @@ class EdTotalSensorEntity(EdSensorEntity):
 
     A total lower than the last accepted one is ignored as a glitch of the
     Eco-Devices, unless it's confirmed on consecutive updates (index reset,
-    meter change). A total equal to 0 is always ignored.
+    meter change). A total equal to 0 or which isn't a number is always ignored.
     """
 
     _last_total: float | None = None
@@ -356,7 +356,16 @@ class EdTotalSensorEntity(EdSensorEntity):
 
     def _update_total(self) -> None:
         """Set the state to the total read, if it's accepted."""
-        self._attr_native_value = self._accept_total(self._read_total())
+        try:
+            total = self._read_total()
+        except (TypeError, ValueError) as err:
+            # Missing index, or index of a frame corrupted on the TIC line
+            _LOGGER.debug(
+                "Value for %s isn't a number, ignore: %s", self.entity_id, err
+            )
+            self._attr_native_value = None
+            return
+        self._attr_native_value = self._accept_total(total)
 
     def _accept_total(self, value: float) -> float | None:
         """Return the total if it's accepted, otherwise None."""
@@ -393,9 +402,10 @@ class TeleinfoInputEdDevice(EdSensorEntity):
     """Initialize the Teleinfo Input sensor."""
 
     @property
-    def native_value(self) -> int:
-        """Return the state."""
-        return self.coordinator.data[f"T{self._input_number}_PAPP"]
+    def native_value(self) -> str | None:
+        """Return the state, or None if the value is corrupted."""
+        value = self.coordinator.data[f"T{self._input_number}_PAPP"]
+        return value if _to_float(value) is not None else None
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:
