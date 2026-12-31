@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.7.4](https://github.com/Aohzan/ecodevices/compare/5.7.3...5.7.4) (2026-12-31)
+
+### Bug Fixes
+
+* **deps:** bump pyecodevices from 1.7.2 to 1.8.0 ([#92](https://github.com/Aohzan/ecodevices/issues/92)) ([8099735](https://github.com/Aohzan/ecodevices/commit/809973554a469862c62f9ab5063ca144e040249f))
+* ignore teleinfo totals corrupted upwards ([#91](https://github.com/Aohzan/ecodevices/issues/91)) ([18bbb28](https://github.com/Aohzan/ecodevices/commit/18bbb2823ea81649135ebb24f7229009420f2d5f))
+* ignore the corrupted teleinfo values which aren't numbers ([#93](https://github.com/Aohzan/ecodevices/issues/93)) ([45f9d2b](https://github.com/Aohzan/ecodevices/commit/45f9d2b124a5568b2abeead52382e999f5f651ed))
+
+### Performance Improvements
+
+* skip the requests of the unused teleinfo inputs ([#94](https://github.com/Aohzan/ecodevices/issues/94)) ([6e32302](https://github.com/Aohzan/ecodevices/commit/6e3230253951697bd34a5bf0ff66d19e014922ee))
+
 ## [5.7.3](https://github.com/Aohzan/ecodevices/compare/5.7.2...5.7.3) (2026-12-30)
 
 ### Bug Fixes
