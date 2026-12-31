@@ -328,3 +328,76 @@ async def test_unique_ids(
             "sensor_c1_total",
         )
     )
+
+
+TELEINFO_HC_TOTAL = "sensor.eco_devices_192_168_1_10_80_teleinfo_2_hc_total"
+
+
+async def _poll_teleinfo(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_ecodevices: MagicMock,
+    hchc: str,
+) -> str:
+    """Return the state of the teleinfo 2 HC total after an update with this index."""
+    mock_ecodevices.global_get.return_value = DEVICE_DATA | {"T2_HCHC": hchc}
+    freezer.tick(10)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    return hass.states.get(TELEINFO_HC_TOTAL).state
+
+
+async def test_teleinfo_corrupted_digit_ignored(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    mock_config_entry: MockConfigEntry,
+    mock_ecodevices: MagicMock,
+) -> None:
+    """Test a teleinfo total rising faster than a meter can count is ignored.
+
+    A wrong digit in a frame corrupted on the TIC line gives such a total.
+    """
+    await _setup(hass, mock_config_entry)
+    assert hass.states.get(TELEINFO_HC_TOTAL).state == "5000.0"
+
+    # 10 s at 72 kW at most allow 200 Wh: 5150 is plausible, 85150 is not
+    assert await _poll_teleinfo(hass, freezer, mock_ecodevices, "5150") == "5150.0"
+    assert (
+        await _poll_teleinfo(hass, freezer, mock_ecodevices, "85150") == STATE_UNKNOWN
+    )
+    assert await _poll_teleinfo(hass, freezer, mock_ecodevices, "5160") == "5160.0"
+    assert "too high after the previous one" in caplog.text
+
+
+async def test_teleinfo_high_total_confirmed_accepted(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+    mock_config_entry: MockConfigEntry,
+    mock_ecodevices: MagicMock,
+) -> None:
+    """Test a high teleinfo total is accepted once confirmed on 3 updates."""
+    await _setup(hass, mock_config_entry)
+
+    assert (
+        await _poll_teleinfo(hass, freezer, mock_ecodevices, "90000") == STATE_UNKNOWN
+    )
+    assert (
+        await _poll_teleinfo(hass, freezer, mock_ecodevices, "90010") == STATE_UNKNOWN
+    )
+    assert await _poll_teleinfo(hass, freezer, mock_ecodevices, "90020") == "90020.0"
+    assert await _poll_teleinfo(hass, freezer, mock_ecodevices, "90030") == "90030.0"
+    assert "accepted as it's confirmed on 3 updates" in caplog.text
+
+
+async def test_meter_total_any_increase_accepted(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    mock_config_entry: MockConfigEntry,
+    mock_ecodevices: MagicMock,
+) -> None:
+    """Test the meter totals, counted from pulses, accept any increase."""
+    await _setup(hass, mock_config_entry)
+
+    assert await _poll(hass, freezer, mock_ecodevices, "9999999") == "9999.999"

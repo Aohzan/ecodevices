@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 import logging
 from typing import Any, TypedDict
 
@@ -15,6 +16,7 @@ from homeassistant.components.sensor import (
 from homeassistant.const import UnitOfApparentPower, UnitOfEnergy
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_C1_DEVICE_CLASS,
@@ -47,6 +49,12 @@ PARALLEL_UPDATES = 0
 # Consecutive updates with a total lower than the last accepted one, after
 # which the lower total is accepted as a reset of the index
 TOTAL_RESET_CONFIRMATIONS = 3
+
+# Highest power a teleinfo index can count, in W: twice the 36 kVA of the
+# largest residential subscription. A teleinfo total rising faster than this
+# since the last accepted one comes from a frame corrupted on the TIC line
+# (a wrong digit), and is accepted only once confirmed on consecutive updates
+TELEINFO_MAX_POWER = 72000
 
 # Symbol and name of the Tempo colors, by suffix of the current period
 TEMPO_COLORS = {
@@ -312,6 +320,11 @@ class EdTotalSensorEntity(EdSensorEntity):
 
     _last_total: float | None = None
     _lower_count = 0
+    _higher_count = 0
+    # Highest power the total can count, in W per unit of the total per hour,
+    # or None to accept any increase
+    _max_power: float | None = None
+    _last_accepted_at: datetime | None = None
 
     async def async_added_to_hass(self) -> None:
         """Restore the last accepted total, to keep ignoring the lower ones."""
@@ -329,6 +342,9 @@ class EdTotalSensorEntity(EdSensorEntity):
         self._last_total = next(
             (total for total in map(_to_float, candidates) if total is not None), None
         )
+        # The time of the restored total is unknown: an increase made while
+        # Home Assistant was stopped is accepted once confirmed
+        self._last_accepted_at = dt_util.utcnow()
         self._update_total()
 
     @callback
@@ -358,12 +374,47 @@ class EdTotalSensorEntity(EdSensorEntity):
         """Set the state to the total read, if it's accepted."""
         self._attr_native_value = self._accept_total(self._read_total())
 
+    def _is_implausible_increase(self, value: float) -> bool:
+        """Return True if the total rose faster than the meter can count."""
+        if (
+            self._max_power is None
+            or self._last_total is None
+            or self._last_accepted_at is None
+        ):
+            return False
+        elapsed = max((dt_util.utcnow() - self._last_accepted_at).total_seconds(), 1.0)
+        return value - self._last_total > self._max_power * elapsed / 3600
+
     def _accept_total(self, value: float) -> float | None:
         """Return the total if it's accepted, otherwise None."""
         if value <= 0:
             _LOGGER.debug("Value for %s equal to 0, ignore", self.entity_id)
             return None
-        if self._last_total is not None and value < self._last_total:
+        if self._last_total is not None and value > self._last_total:
+            self._lower_count = 0
+            if self._is_implausible_increase(value):
+                self._higher_count += 1
+                if self._higher_count < TOTAL_RESET_CONFIRMATIONS:
+                    if self._higher_count == 1:
+                        _LOGGER.warning(
+                            "Value %s for %s too high after the previous one %s, "
+                            "ignored until it's confirmed on %s updates",
+                            value,
+                            self.entity_id,
+                            self._last_total,
+                            TOTAL_RESET_CONFIRMATIONS,
+                        )
+                    return None
+                _LOGGER.info(
+                    "Value %s for %s too high after the previous one %s, accepted "
+                    "as it's confirmed on %s updates",
+                    value,
+                    self.entity_id,
+                    self._last_total,
+                    TOTAL_RESET_CONFIRMATIONS,
+                )
+        elif self._last_total is not None and value < self._last_total:
+            self._higher_count = 0
             self._lower_count += 1
             if self._lower_count < TOTAL_RESET_CONFIRMATIONS:
                 if self._lower_count == 1:
@@ -385,7 +436,9 @@ class EdTotalSensorEntity(EdSensorEntity):
                 TOTAL_RESET_CONFIRMATIONS,
             )
         self._lower_count = 0
+        self._higher_count = 0
         self._last_total = value
+        self._last_accepted_at = dt_util.utcnow()
         return value
 
 
@@ -411,6 +464,8 @@ class TeleinfoInputEdDevice(EdSensorEntity):
 class TeleinfoInputTotalEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input Total sensor."""
 
+    _max_power = TELEINFO_MAX_POWER
+
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
         return float(self.coordinator.data[f"T{self._input_number}_BASE"])
@@ -418,6 +473,8 @@ class TeleinfoInputTotalEdDevice(EdTotalSensorEntity):
 
 class TeleinfoInputTotalHchpEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input HCHP Total sensor."""
+
+    _max_power = TELEINFO_MAX_POWER
 
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
@@ -429,6 +486,8 @@ class TeleinfoInputTotalHchpEdDevice(EdTotalSensorEntity):
 class TeleinfoInputTotalHcEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input HC Total sensor."""
 
+    _max_power = TELEINFO_MAX_POWER
+
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
         return float(self.coordinator.data[f"T{self._input_number}_HCHC"])
@@ -437,6 +496,8 @@ class TeleinfoInputTotalHcEdDevice(EdTotalSensorEntity):
 class TeleinfoInputTotalHpEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input HP Total sensor."""
 
+    _max_power = TELEINFO_MAX_POWER
+
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
         return float(self.coordinator.data[f"T{self._input_number}_HCHP"])
@@ -444,6 +505,8 @@ class TeleinfoInputTotalHpEdDevice(EdTotalSensorEntity):
 
 class TeleinfoInputTotalTempoEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input Tempo Total sensor."""
+
+    _max_power = TELEINFO_MAX_POWER
 
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
@@ -455,6 +518,8 @@ class TeleinfoInputTotalTempoEdDevice(EdTotalSensorEntity):
 
 class TeleinfoInputTempoEdDevice(EdTotalSensorEntity):
     """Initialize the Teleinfo Input Tempo sensor."""
+
+    _max_power = TELEINFO_MAX_POWER
 
     def _read_total(self) -> float:
         """Return the total read from the Eco-Devices."""
