@@ -946,7 +946,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pyecodevices", specifier = ">=1.7.2" },
+    { name = "pyecodevices", specifier = ">=1.8.0" },
     { name = "xmltodict", specifier = ">=1.0.4" },
 ]
 

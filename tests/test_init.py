@@ -23,7 +23,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 
-from .conftest import HOST, PORT
+from .conftest import ENTRY_DATA, HOST, PORT
 
 
 async def test_setup_and_unload(
@@ -42,6 +42,37 @@ async def test_setup_and_unload(
     assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
     await hass.async_block_till_done()
     assert mock_config_entry.state is ConfigEntryState.NOT_LOADED
+
+
+@pytest.mark.parametrize(
+    ("t1_enabled", "t2_enabled", "teleinfo_inputs"),
+    [
+        (True, True, [1, 2]),
+        (True, False, [1]),
+        (False, True, [2]),
+        (False, False, []),
+    ],
+)
+async def test_unused_teleinfo_inputs_skipped(
+    hass: HomeAssistant,
+    mock_ecodevices: MagicMock,
+    t1_enabled: bool,
+    t2_enabled: bool,
+    teleinfo_inputs: list[int],
+) -> None:
+    """Test only the enabled teleinfo inputs are read, the options first."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=ENTRY_DATA,
+        options={CONF_T1_ENABLED: t1_enabled, CONF_T2_ENABLED: t2_enabled},
+        version=2,
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    mock_ecodevices.global_get.assert_awaited_once_with(teleinfo_inputs)
 
 
 @pytest.mark.parametrize(

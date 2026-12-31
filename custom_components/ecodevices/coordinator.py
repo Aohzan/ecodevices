@@ -24,7 +24,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN
+from .const import CONF_T1_ENABLED, CONF_T2_ENABLED, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,14 +58,25 @@ class EcoDevicesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             config.get(CONF_PASSWORD),
             session=async_get_clientsession(hass, verify_ssl=False),
         )
+        # Each teleinfo input is a request to the Eco-Devices: skip the unused ones
+        self._teleinfo_inputs = [
+            input_number
+            for input_number, enabled_key in (
+                (1, CONF_T1_ENABLED),
+                (2, CONF_T2_ENABLED),
+            )
+            if config.get(enabled_key)
+        ]
 
     async def _async_setup(self) -> None:
         """Read the firmware version and MAC address of the Eco-Devices."""
         await self._async_call(self.controller.get_info)
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Fetch the values of all inputs."""
-        return await self._async_call(self.controller.global_get)
+        """Fetch the values of the enabled teleinfo inputs and of the meters."""
+        return await self._async_call(
+            lambda: self.controller.global_get(self._teleinfo_inputs)
+        )
 
     async def _async_call[T](self, method: Callable[[], Awaitable[T]]) -> T:
         """Call the Eco-Devices API, raising the Home Assistant exceptions."""
