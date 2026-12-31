@@ -293,13 +293,19 @@ class EdSensorEntity(EcoDevicesEntity, RestoreSensor):
 
 @dataclass
 class EdTotalExtraStoredData(SensorExtraStoredData):
-    """Stored data of a total sensor, with the last accepted total."""
+    """Stored data of a total sensor, with the last accepted total and its time."""
 
     last_total: float | None = None
+    last_accepted_at: datetime | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return a dict representation of the stored data."""
-        return super().as_dict() | {"last_total": self.last_total}
+        return super().as_dict() | {
+            "last_total": self.last_total,
+            "last_accepted_at": self.last_accepted_at.isoformat()
+            if self.last_accepted_at
+            else None,
+        }
 
 
 def _to_float(value: Any) -> float | None:
@@ -331,20 +337,25 @@ class EdTotalSensorEntity(EdSensorEntity):
         await super().async_added_to_hass()
 
         candidates: list[Any] = []
+        accepted_at: datetime | None = None
         if (extra_data := await self.async_get_last_extra_data()) is not None:
             # last_total is missing in the data stored by the older versions
             restored = extra_data.as_dict()
             candidates.extend(
                 (restored.get("last_total"), restored.get("native_value"))
             )
+            if restored_at := restored.get("last_accepted_at"):
+                accepted_at = dt_util.parse_datetime(restored_at)
         if (last_state := await self.async_get_last_state()) is not None:
             candidates.append(last_state.state)
+            # Missing in the data stored by the older versions
+            accepted_at = accepted_at or last_state.last_updated
         self._last_total = next(
             (total for total in map(_to_float, candidates) if total is not None), None
         )
-        # The time of the restored total is unknown: an increase made while
-        # Home Assistant was stopped is accepted once confirmed
-        self._last_accepted_at = dt_util.utcnow()
+        # Count the time Home Assistant was stopped, to accept the increase made
+        # in the meantime
+        self._last_accepted_at = accepted_at or dt_util.utcnow()
         self._update_total()
 
     @callback
@@ -356,7 +367,10 @@ class EdTotalSensorEntity(EdSensorEntity):
     def extra_restore_state_data(self) -> EdTotalExtraStoredData:
         """Return the data to restore, with the last accepted total."""
         return EdTotalExtraStoredData(
-            self.native_value, self.native_unit_of_measurement, self._last_total
+            self.native_value,
+            self.native_unit_of_measurement,
+            self._last_total,
+            self._last_accepted_at,
         )
 
     @callback
